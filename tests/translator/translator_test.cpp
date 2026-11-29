@@ -1375,32 +1375,41 @@ TEST_CASE( "translator: code that desugaring moves into a generated function has
 namespace {
 
 // The cforall/tests programs that --lsp-prune-headers is checked on, besides the fixtures: a sample of each kind of
-// program, chosen so the whole check takes a few minutes.
+// program, chosen so the whole check takes a minute or two.
 const char * const prunePrograms[] = {
 	// Basics, overloading and polymorphism.
 	"abs.cfa", "alloc.cfa", "array.cfa", "cast.cfa", "castError.cfa", "complex.cfa", "designations.cfa", "enum.cfa",
 	"forall.cfa", "function-operator.cfa", "functions.cfa", "genericUnion.cfa", "identity.cfa", "maybe.cfa",
-	"nested-types.cfa", "operators.cfa", "opt-params.cfa", "poly-member.cfa", "polymorphism.cfa", "poly-selection.cfa",
-	"references.cfa", "searchsort.cfa", "simpleGenericTriple.cfa", "switch.cfa", "typeof.cfa", "userLiterals.cfa",
-	"var-assert.cfa", "voidPtr.cfa", "withconflict.cfa", "zero_one.cfa", "random.cfa", "strstream.cfa",
-	// Concurrency: threads, monitors, waitfor, waituntil, actors, channels, futures, mutex statements.
-	"concurrency/monitor.cfa", "concurrency/thread.cfa", "concurrency/join.cfa", "concurrency/cofor.cfa",
-	"concurrency/ctor-check.cfa", "concurrency/keywordErrors.cfa", "concurrency/mainError.cfa",
-	"concurrency/waitfor/dtor.cfa", "concurrency/waitfor/else.cfa", "concurrency/waituntil/channels.cfa",
-	"concurrency/actors/types.cfa", "concurrency/channels/ping_pong.cfa", "concurrency/futures/basic.cfa",
-	"concurrency/mutexstmt/locks.cfa",
+	"minmax.cfa", "nested-types.cfa", "operators.cfa", "opt-params.cfa", "poly-member.cfa", "polymorphism.cfa",
+	"poly-selection.cfa", "rational.cfa", "references.cfa", "searchsort.cfa", "simpleGenericTriple.cfa", "sum.cfa",
+	"swap.cfa", "switch.cfa", "time.cfa", "typeof.cfa", "userLiterals.cfa", "var-assert.cfa", "vector.cfa",
+	"voidPtr.cfa", "withconflict.cfa", "zero_one.cfa", "math.cfa", "random.cfa", "strstream.cfa",
+	// Concurrency: threads, monitors, waitfor, waituntil, actors, channels, futures, mutex statements, locks.
+	"concurrency/monitor.cfa", "concurrency/thread.cfa", "concurrency/join.cfa", "concurrency/multi-monitor.cfa",
+	"concurrency/cofor.cfa", "concurrency/ctor-check.cfa", "concurrency/keywordErrors.cfa",
+	"concurrency/mainError.cfa", "concurrency/waitfor/when.cfa", "concurrency/waitfor/else.cfa",
+	"concurrency/waitfor/dtor.cfa", "concurrency/waituntil/channels.cfa", "concurrency/waituntil/futures.cfa",
+	"concurrency/waituntil/locks.cfa", "concurrency/actors/pingpong.cfa", "concurrency/actors/types.cfa",
+	"concurrency/channels/ping_pong.cfa", "concurrency/futures/basic.cfa", "concurrency/mutexstmt/locks.cfa",
+	"concurrency/examples/boundedBufferINT.cfa", "concurrency/examples/datingService.cfa",
+	"concurrency/unified_locking/locks.cfa",
 	// Coroutines and generators.
-	"coroutine/prodcons.cfa", "generator/fibonacci.cfa", "generator/fmtLines.cfa",
+	"coroutine/fibonacci.cfa", "coroutine/prodcons.cfa", "coroutine/fmtLines.cfa", "coroutine/raii.cfa",
+	"generator/fibonacci.cfa", "generator/fmtLines.cfa",
 	// Exceptions.
-	"exceptions/type-check.cfa", "exceptions/virtual-poly.cfa", "exceptions/defaults.cfa", "exceptions/terminate.cfa",
-	"exceptions/resume.cfa",
-	// Strings and collections.
-	"collections/vector-demo.cfa", "collections/string-operator.cfa",
-	// Enumerations, construction, tuples, control flow and programs with errors.
-	"enum_tests/inc-dec.cfa", "enum_tests/structEnum.cfa", "enum_tests/stringEnum.cfa", "raii/partial.cfa",
-	"raii/ctor-autogen.cfa", "raii/memberCtors.cfa", "tuple/tuplePolymorphism.cfa", "tuple/tupleFunction.cfa",
-	"tuple/tupleVariadic.cfa", "ctrl-flow/labelledExit.cfa", "errors/completeType.cfa", "errors/scope.cfa",
-	"warnings/self-assignment.cfa", "algorithms/range_test.cfa",
+	"exceptions/terminate.cfa", "exceptions/resume.cfa", "exceptions/finally.cfa", "exceptions/conditional.cfa",
+	"exceptions/data-except.cfa", "exceptions/defaults.cfa", "exceptions/polymorphic.cfa",
+	"exceptions/virtual-cast.cfa", "exceptions/virtual-poly.cfa", "exceptions/type-check.cfa",
+	// I/O, strings and collections.
+	"io/io.cfa", "io/manipulatorsOutput1.cfa", "io/manipulatorsInput.cfa", "collections/string-api-coverage.cfa",
+	"collections/string-operator.cfa", "collections/vector-demo.cfa", "collections/queue.cfa",
+	"collections/sequence.cfa", "list/dlist-insert-remove.cfa",
+	// Enumerations, construction, tuples, control flow and checks that report errors.
+	"enum_tests/planet.cfa", "enum_tests/position.cfa", "enum_tests/stringEnum.cfa", "enum_tests/structEnum.cfa",
+	"enum_tests/inc-dec.cfa", "raii/ctor-autogen.cfa", "raii/dtor-early-exit.cfa", "raii/memberCtors.cfa",
+	"raii/partial.cfa", "tuple/tupleAssign.cfa", "tuple/tupleFunction.cfa", "tuple/tuplePolymorphism.cfa",
+	"tuple/tupleVariadic.cfa", "ctrl-flow/loopctrl.cfa", "ctrl-flow/labelledExit.cfa", "errors/completeType.cfa",
+	"errors/scope.cfa", "warnings/self-assignment.cfa", "algorithms/range_test.cfa",
 };
 
 struct PruneRun {
