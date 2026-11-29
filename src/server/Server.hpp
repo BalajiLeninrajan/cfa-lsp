@@ -164,6 +164,7 @@ class Server {
 		int timeoutMs = 120000;
 		bool stopAfterResolve = false;
 		bool skipSystemBodies = true;
+		bool pruneSystemDecls = true;
 		bool index = true;
 		std::optional<std::vector<std::string>> flags;
 	};

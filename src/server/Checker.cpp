@@ -355,6 +355,7 @@ std::vector<std::string> Checker::translatorCommand( const CheckRequest & req, c
 			cmd.push_back( dir );
 		}
 	}
+	if ( req.pruneSystemDecls ) cmd.push_back( "--lsp-prune-headers" );
 	cmd.push_back( in );
 	return cmd;
 }

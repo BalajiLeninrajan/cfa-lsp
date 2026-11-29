@@ -60,6 +60,10 @@ struct CheckRequest {
 	// The translator empties the bodies of functions in the toolchain's and
 	// the system's headers before resolving (--lsp-skip-bodies).
 	bool skipSystemBodies = true;
+	// The translator drops the declarations of the prelude and of those
+	// headers that the program can't reach before resolving
+	// (--lsp-prune-headers).
+	bool pruneSystemDecls = true;
 	std::chrono::milliseconds timeout{ 120000 };	// per child process
 	// Headers to read from these texts instead of from disk (open buffers
 	// with unsaved edits): path -> text. The preprocessor finds them in
