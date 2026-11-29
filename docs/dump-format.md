@@ -57,9 +57,9 @@ cfa-cpp --lsp OUT.json [--lsp-focus PATH]... [--lsp-c-out OUT.c] [--lsp-stop-aft
 - `--lsp-prune-headers`: right before `Resolve`, the global declarations of
   the prelude and of the non-focus files under the `--lsp-skip-bodies`
   directories that the rest of the program can't reach are taken out of the
-  unit. `Resolve`, the snapshot and the passes after it then skip them,
-  which for a program that includes a few libcfa headers is a third or so
-  of the run. The snapshot still dumps them, in their places, so the dump
+  unit. `Resolve` and the passes after it then skip them, which takes 18
+  to 35% off a check of a small program that includes a few libcfa
+  headers. The snapshot still dumps them, in their places, so the dump
   is the same as without the flag except for the numbers of the type
   variables in a `detail` (`_12_3_T`), which count every polymorphic
   declaration `Resolve` sees. The generated C leaves them out. What can be
