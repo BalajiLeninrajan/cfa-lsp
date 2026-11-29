@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -1369,4 +1370,213 @@ TEST_CASE( "translator: code that desugaring moves into a generated function has
 	// which is a generated declaration.
 	INFO( "refs on line 8:" << refsOn( *r, 8 ) );
 	CHECK_FALSE( refAt( *r, 8, r->col( 8, "i", 1 ) ) );
+}
+
+namespace {
+
+// The cforall/tests programs that --lsp-prune-headers is checked on, besides the fixtures: a sample of each kind of
+// program, chosen so the whole check takes a few minutes.
+const char * const prunePrograms[] = {
+	// Basics, overloading and polymorphism.
+	"abs.cfa", "alloc.cfa", "array.cfa", "cast.cfa", "castError.cfa", "complex.cfa", "designations.cfa", "enum.cfa",
+	"forall.cfa", "function-operator.cfa", "functions.cfa", "genericUnion.cfa", "identity.cfa", "maybe.cfa",
+	"nested-types.cfa", "operators.cfa", "opt-params.cfa", "poly-member.cfa", "polymorphism.cfa", "poly-selection.cfa",
+	"references.cfa", "searchsort.cfa", "simpleGenericTriple.cfa", "switch.cfa", "typeof.cfa", "userLiterals.cfa",
+	"var-assert.cfa", "voidPtr.cfa", "withconflict.cfa", "zero_one.cfa", "random.cfa", "strstream.cfa",
+	// Concurrency: threads, monitors, waitfor, waituntil, actors, channels, futures, mutex statements.
+	"concurrency/monitor.cfa", "concurrency/thread.cfa", "concurrency/join.cfa", "concurrency/cofor.cfa",
+	"concurrency/ctor-check.cfa", "concurrency/keywordErrors.cfa", "concurrency/mainError.cfa",
+	"concurrency/waitfor/dtor.cfa", "concurrency/waitfor/else.cfa", "concurrency/waituntil/channels.cfa",
+	"concurrency/actors/types.cfa", "concurrency/channels/ping_pong.cfa", "concurrency/futures/basic.cfa",
+	"concurrency/mutexstmt/locks.cfa",
+	// Coroutines and generators.
+	"coroutine/prodcons.cfa", "generator/fibonacci.cfa", "generator/fmtLines.cfa",
+	// Exceptions.
+	"exceptions/type-check.cfa", "exceptions/virtual-poly.cfa", "exceptions/defaults.cfa", "exceptions/terminate.cfa",
+	"exceptions/resume.cfa",
+	// Strings and collections.
+	"collections/vector-demo.cfa", "collections/string-operator.cfa",
+	// Enumerations, construction, tuples, control flow and programs with errors.
+	"enum_tests/inc-dec.cfa", "enum_tests/structEnum.cfa", "enum_tests/stringEnum.cfa", "raii/partial.cfa",
+	"raii/ctor-autogen.cfa", "raii/memberCtors.cfa", "tuple/tuplePolymorphism.cfa", "tuple/tupleFunction.cfa",
+	"tuple/tupleVariadic.cfa", "ctrl-flow/labelledExit.cfa", "errors/completeType.cfa", "errors/scope.cfa",
+	"warnings/self-assignment.cfa", "algorithms/range_test.cfa",
+};
+
+struct PruneRun {
+	std::string problem;								// why the run gave no dump, or ""
+	json dump;
+	int gccStatus = -1;									// -1: no C was generated
+	std::vector<std::string> gccMain;					// gcc's messages about lines of the program
+};
+
+// The type variables in the resolver's long messages are numbered across the whole unit (_12_3_T), so pruning makes
+// the numbers smaller. Nothing else in a dump depends on them.
+void normalizeDetails( json & dump ) {
+	static const std::regex numbered( "_[0-9]+_[0-9]+_" );
+	if ( ! dump.contains( "diagnostics" ) ) return;
+	for ( json & d : dump["diagnostics"] ) {
+		if ( d.contains( "detail" ) ) d["detail"] = std::regex_replace( d["detail"].get<std::string>(), numbered, "_N_N_" );
+	}
+}
+
+// Translates `path` as the server does by default (library and system bodies skipped, C generated), with or without
+// --lsp-prune-headers, and runs the server's gcc check on the C.
+PruneRun pruneRun( const std::string & path, const fs::path & work, bool prune ) {
+	const Tools & t = tools();
+	PruneRun out;
+	std::string mode = prune ? "pruned" : "full";
+	fs::path out_json = work / ( mode + ".json" ), c = work / ( mode + ".c" ), err = work / ( mode + ".err" );
+	std::string prefix = fs::path( t.include ).parent_path().string();
+	std::string cmd = quote( t.translator ) + " --prelude-dir=" + quote( t.prelude ) + " --lsp " + quote( out_json.string() )
+		+ " --lsp-focus " + quote( path ) + " --lsp-c-out " + quote( c.string() ) + " -Wall -L --colors=never";
+	for ( const std::string & dir : { t.include, prefix + "/lib", std::string( "/usr" ), std::string( "/lib" ),
+			std::string( "/lib64" ), std::string( "/opt" ) } ) {
+		cmd += " --lsp-skip-bodies " + quote( dir );
+	}
+	if ( prune ) cmd += " --lsp-prune-headers";
+	cmd += " " + quote( ( work / "in.i" ).string() ) + " > " + quote( err.string() ) + " 2>&1";
+	int rc = std::system( cmd.c_str() );
+	if ( ! WIFEXITED( rc ) || WEXITSTATUS( rc ) != 0 ) {
+		out.problem = mode + " translation failed: " + head( readFile( err ) );
+		return out;
+	}
+	out.dump = json::parse( readFile( out_json ), nullptr, false );
+	if ( out.dump.is_discarded() ) {
+		out.problem = mode + " dump is not JSON";
+		return out;
+	}
+	normalizeDetails( out.dump );
+	if ( fs::exists( c ) && fs::file_size( c ) > 0 ) {
+		// Checker::backendCommand with the server's default flags.
+		std::string gcc = "gcc -fsyntax-only -fdiagnostics-plain-output -fdiagnostics-column-unit=byte -x cpp-output"
+			" -mcx16 -m64 -fexceptions -fwrapv -Wall -Wextra -Wno-deprecated -Wno-strict-aliasing"
+			" -Wno-cast-function-type -std=gnu11 " + quote( c.string() ) + " > " + quote( err.string() ) + " 2>&1";
+		int g = std::system( gcc.c_str() );
+		out.gccStatus = WIFEXITED( g ) ? WEXITSTATUS( g ) : -2;
+		std::stringstream lines( readFile( err ) );
+		for ( std::string l; std::getline( lines, l ); ) {
+			if ( l.rfind( path + ":", 0 ) == 0 ) out.gccMain.push_back( l );
+		}
+	}
+	return out;
+}
+
+// Where two dumps first differ, or "".
+std::string firstDifference( const json & a, const json & b, const std::string & at = "" ) {
+	if ( a.type() != b.type() ) return at + ": " + a.dump().substr( 0, 300 ) + " vs " + b.dump().substr( 0, 300 );
+	if ( a.is_object() ) {
+		for ( const auto & [key, value] : a.items() ) {
+			if ( ! b.contains( key ) ) return at + "/" + key + " only without pruning";
+			std::string d = firstDifference( value, b[key], at + "/" + key );
+			if ( ! d.empty() ) return d;
+		}
+		for ( const auto & [key, value] : b.items() ) {
+			if ( ! a.contains( key ) ) return at + "/" + key + " only with pruning";
+		}
+		return "";
+	}
+	if ( a.is_array() ) {
+		for ( size_t i = 0; i < a.size() && i < b.size(); i += 1 ) {
+			std::string d = firstDifference( a[i], b[i], at + "[" + std::to_string( i ) + "]" );
+			if ( ! d.empty() ) return d;
+		}
+		if ( a.size() != b.size() ) {
+			return at + ": " + std::to_string( a.size() ) + " elements without pruning, " + std::to_string( b.size() ) + " with";
+		}
+		return "";
+	}
+	return a == b ? "" : at + ": " + a.dump().substr( 0, 300 ) + " vs " + b.dump().substr( 0, 300 );
+}
+
+} // namespace
+
+// --lsp-prune-headers must change nothing the server reads: the whole dump (diagnostics, the declarations of every
+// file in the same order and with the same ids, refs, exprs and scopes) is the same with and without it, and so are
+// gcc's verdict on the generated C and its messages about the program's lines.
+TEST_CASE( "translator: --lsp-prune-headers leaves the dump and the C as they were" ) {
+	if ( ! run( "overload.cfa" ) ) return;
+	const Tools & t = tools();
+	std::vector<std::string> files;
+	for ( const char * dir : { "translator", "demo", "project" } ) {
+		for ( const auto & e : fs::directory_iterator( fs::path( t.fixtures ) / dir ) ) {
+			if ( e.path().extension() == ".cfa" ) files.push_back( fs::absolute( e.path() ).lexically_normal().string() );
+		}
+	}
+	std::sort( files.begin(), files.end() );
+	fs::path tests = fs::absolute( fs::path( t.fixtures ) / ".." / ".." / "cforall" / "tests" ).lexically_normal();
+	for ( const char * name : prunePrograms ) files.push_back( ( tests / name ).string() );
+
+	struct Job {
+		std::string path, skipped, problem;
+	};
+	std::vector<Job> jobs;
+	for ( const std::string & f : files ) jobs.push_back( { f, "", "" } );
+	auto start = std::chrono::steady_clock::now();
+	std::atomic<size_t> next{ 0 };
+	std::vector<std::thread> workers;
+	unsigned threads = std::max( 2u, std::thread::hardware_concurrency() );
+	for ( unsigned i = 0; i < threads; i += 1 ) {
+		workers.emplace_back( [&] {
+			for ( size_t j = next++; j < jobs.size(); j = next++ ) {
+				Job & job = jobs[j];
+				if ( ! fs::exists( job.path ) ) {
+					job.problem = "missing";
+					continue;
+				}
+				std::string dirTemplate = ( fs::temp_directory_path() / "cfa-lsp-prune-XXXXXX" ).string();
+				std::vector<char> buf( dirTemplate.begin(), dirTemplate.end() );
+				buf.push_back( '\0' );
+				if ( ! mkdtemp( buf.data() ) ) {
+					job.problem = "mkdtemp failed";
+					continue;
+				}
+				fs::path work( buf.data() );
+				std::string pre = quote( t.cfa ) + " -E " + quote( job.path ) + " > " + quote( ( work / "in.i" ).string() )
+					+ " 2> /dev/null";
+				if ( std::system( pre.c_str() ) != 0 ) {
+					job.skipped = "cfa -E failed";
+				} else {
+					PruneRun full = pruneRun( job.path, work, false );
+					if ( ! full.problem.empty() ) {
+						job.skipped = full.problem;
+					} else {
+						PruneRun pruned = pruneRun( job.path, work, true );
+						std::string d;
+						if ( ! pruned.problem.empty() ) {
+							job.problem = pruned.problem;
+						} else if ( d = firstDifference( full.dump, pruned.dump ); ! d.empty() ) {
+							job.problem = "dumps differ at " + d;
+						} else if ( full.gccStatus != pruned.gccStatus ) {
+							job.problem = "gcc exit status " + std::to_string( full.gccStatus ) + " without pruning, "
+								+ std::to_string( pruned.gccStatus ) + " with";
+							for ( size_t k = 0; k < pruned.gccMain.size() && k < 3; k += 1 ) job.problem += "\n" + pruned.gccMain[k];
+						} else if ( full.gccMain != pruned.gccMain ) {
+							job.problem = "gcc's messages about the program differ";
+							for ( const std::string & l : full.gccMain ) job.problem += "\n  without: " + l;
+							for ( const std::string & l : pruned.gccMain ) job.problem += "\n  with:    " + l;
+						}
+					}
+				}
+				std::error_code ec;
+				fs::remove_all( work, ec );
+			}
+		} );
+	}
+	for ( std::thread & w : workers ) w.join();
+	auto ms = std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - start ).count();
+
+	int compared = 0;
+	for ( const Job & job : jobs ) {
+		if ( ! job.skipped.empty() ) {
+			MESSAGE( "not compared: " << job.path << ": " << job.skipped );
+			continue;
+		}
+		CHECK_MESSAGE( job.problem.empty(), job.path << ": " << job.problem );
+		if ( job.problem.empty() ) compared += 1;
+	}
+	MESSAGE( compared << " of " << jobs.size() << " programs identical with --lsp-prune-headers, on " << threads
+		<< " threads in " << ms << " ms" );
+	// The sample must not quietly shrink: most of it translates.
+	CHECK( compared >= 60 );
 }

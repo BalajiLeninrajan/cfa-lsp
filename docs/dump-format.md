@@ -9,7 +9,7 @@ here first, then on both sides.
 
 ```
 cfa-cpp --lsp OUT.json [--lsp-focus PATH]... [--lsp-c-out OUT.c] [--lsp-stop-after-resolve]
-        [--lsp-skip-bodies DIR]... [usual cfa-cpp flags] INPUT.i
+        [--lsp-skip-bodies DIR]... [--lsp-prune-headers] [usual cfa-cpp flags] INPUT.i
 ```
 
 - `INPUT.i` is the output of `cfa -E` (preprocessed, with `# N "file"` line
@@ -54,6 +54,26 @@ cfa-cpp --lsp OUT.json [--lsp-focus PATH]... [--lsp-c-out OUT.c] [--lsp-stop-aft
   code before an `#include` causes there (a macro or an overload that breaks
   the header). Fix Init doesn't check that an emptied constructor or
   destructor handles each field. The generated C has the empty bodies too.
+- `--lsp-prune-headers`: right before `Resolve`, the global declarations of
+  the prelude and of the non-focus files under the `--lsp-skip-bodies`
+  directories that the rest of the program can't reach are taken out of the
+  unit. `Resolve`, the snapshot and the passes after it then skip them,
+  which for a program that includes a few libcfa headers is a third or so
+  of the run. The snapshot still dumps them, in their places, so the dump
+  is the same as without the flag except for the numbers of the type
+  variables in a `detail` (`_12_3_T`), which count every polymorphic
+  declaration `Resolve` sees. The generated C leaves them out. What can be
+  reached starts from every other declaration and from the names the
+  translator uses without the program spelling them (conditions, the call
+  operator, construction and destruction, assertions, enumerations,
+  exceptions, `waitfor`, virtual casts), and grows to a fixed point. A
+  struct or union is reachable when a kept declaration names it. A variable
+  is kept when its name is used, an enumeration when one of its enumerators
+  is. A function is kept when its name is used as a value, or when it is
+  called and each parameter could get an argument: a parameter whose type
+  is a struct or union (or a reference to one) that isn't reachable can't.
+  Declarations whose text `Resolve` changes (array dimensions, `typeof`),
+  traits and type declarations are always kept.
 
 The AST snapshot is taken right after the `Resolve` pass. Passes after it
 still run (to report their errors) but don't change the dump. If `Resolve`

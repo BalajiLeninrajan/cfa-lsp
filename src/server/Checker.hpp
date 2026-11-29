@@ -63,7 +63,7 @@ struct CheckRequest {
 	// The translator drops the declarations of the prelude and of those
 	// headers that the program can't reach before resolving
 	// (--lsp-prune-headers).
-	bool pruneSystemDecls = false;
+	bool pruneSystemDecls = true;
 	std::chrono::milliseconds timeout{ 120000 };	// per child process
 	// Headers to read from these texts instead of from disk (open buffers
 	// with unsaved edits): path -> text. The preprocessor finds them in
