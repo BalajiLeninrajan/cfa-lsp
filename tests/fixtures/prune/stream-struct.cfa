@@ -1,0 +1,9 @@
+#include <fstream.hfa>
+#include <string.hfa>
+
+struct S { int x; };
+
+int main() {
+	S s;
+	sout | s | nl;
+}

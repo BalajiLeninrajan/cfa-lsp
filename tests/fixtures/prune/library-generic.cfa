@@ -1,0 +1,33 @@
+#include <fstream.hfa>
+#include <stdlib.hfa>
+#include <rational.hfa>
+#include <collections/array.hfa>
+#include <collections/vector2.hfa>
+#include <parseargs.hfa>
+#include <bits/random.hfa>
+
+forall( T | { void ?|?( ofstream &, T ); } ) void show( T x ) { sout | x; }
+
+int main( int argc, char * argv[] ) {
+	rational(int) r = { 1, 2 };
+	sout | r + r | numerator( r ) | nl;
+	array( float, 5 ) a;
+	for ( i; 5 ) a[i] = i;
+	sout | a[2] | nl;
+	vector( int ) v;
+	push_last( v, 3 );
+	sout | v`length | nl;
+	PRNG prng;
+	sout | prng( prng, 10 ) | prng() | nl;
+	show( 3 );
+	show( "x" );
+	show( r );
+	bool help = false;
+	array( cfa_option, 1 ) opts;
+	opts[0] = (cfa_option){ 'h', "help", "help", help, parse_settrue };
+	sout | nlOff;
+	sout | 3.0 | 'c' | 4ul | nlOn;
+	int x;
+	sin | x;
+	sout | wd( 3, 2, 1.5 ) | ws( 3, 2, 1.5 ) | left( wd( 10, "x" ) ) | unit( bin( 3 ) ) | nl;
+}

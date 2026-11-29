@@ -1,0 +1,24 @@
+#include <fstream.hfa>
+#include <string.hfa>
+#include <stdlib.hfa>
+
+struct S { int x; };
+forall( T | { T ?+?( T, T ); } ) T twice( T v ) { return v + v; }
+
+int main() {
+	S s;
+	sout | s | nl;
+	sout | min( "a", 3 ) | nl;
+	int * p = alloc( 1, 2, 3, 4, 5, 6 );
+	ofstream o = { 1, 2, 3 };
+	S t = twice( s );
+	string u = 5.5;
+	exit( "x" );
+	open( 3, "f" );
+	sin | s;
+	len( 3 );
+	int q = abs( s );
+	sleep( 4 );
+	strto( "3" );
+	return 0;
+}

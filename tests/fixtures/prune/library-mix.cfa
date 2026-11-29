@@ -1,0 +1,30 @@
+#include <fstream.hfa>
+#include <stdlib.hfa>
+#include <collections/string.hfa>
+#include <time.hfa>
+#include <math.hfa>
+
+typedef ofstream OS;
+int twice( int x ) { return 2 * x; }
+
+int main() {
+	OS & o = sout;
+	o | wd( 5, 3 ) | bin( 5 ) | hex( 255 ) | sepOn | 3 | sepOff | 4 | nl;
+	string s = "abc";
+	s += 'd';
+	sout | s + "e" | len( s ) | find( s, "b" ) | s[1] | nl;
+	Duration d = 5`s;
+	sout | d | d * 2 | nl;
+	int * p = alloc();
+	double dd = convert( "3.5" );
+	sout | dd | sqrt( 4.0 ) | abs( -3 ) | nl;
+	free( p );
+	int (*fp)( int ) = &twice;
+	int (*ap)( int ) = abs;
+	sout | fp( 2 ) | ap( -2 ) | nl;
+	int a[5] = { 5, 4, 3, 2, 1 };
+	qsort( a, 5 );
+	sout | a[0] | min( 3, 4 ) | max( 3.0, 4.0 ) | nl;
+	sout | stdout | errno | nl;
+	exit( 0 );
+}

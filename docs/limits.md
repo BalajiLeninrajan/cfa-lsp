@@ -3,14 +3,26 @@
 - A check runs the translator over the file and every header it includes.
   The translator skips the bodies of the functions in libcfa and system
   headers (`skipSystemBodies`), which makes a check of a cs343 assignment 2
-  to 4 times faster, but it still parses and resolves every declaration in
-  them: about 2 seconds for a small program that includes `fstream.hfa`,
-  `string.hfa` and `stdlib.hfa`. `stopAfterResolve` cuts a further part of
-  that. [persistent-translator.md](persistent-translator.md) describes how a long-running
-  translator could avoid re-reading the headers on every check.
+  to 4 times faster, and before resolving it drops the declarations of the
+  prelude, libcfa and system headers that the file can't reach
+  (`pruneSystemDecls`). It still parses every declaration in them and runs
+  the passes before `Resolve` over them. `stopAfterResolve` cuts a further
+  part of the time. [persistent-translator.md](persistent-translator.md)
+  describes how a long-running translator could avoid re-reading the
+  headers on every check.
 - With `skipSystemBodies`, an error that your code causes inside a libcfa
   function body (a macro or an overload declared before the `#include` that
   breaks the header) is not reported. Set it to `false` to get those back.
+- With `pruneSystemDecls`, a library declaration that the file can't reach
+  is not resolved, so an error your code causes in one (a macro that breaks
+  its type) is not reported either. Completion and hover still list these
+  declarations. The long explanations of resolver errors number type
+  variables across the whole unit (`_12_3_T`), and those numbers are
+  smaller than without it. Those explanations can also list alternatives
+  of the same cost in another order, which can change the order of the
+  candidates in the message the server shows. It prunes libcfa and system
+  headers only while `skipSystemBodies` is on, and only the prelude when
+  it is off. Set it to `false` to get the old behaviour back.
 - Each file is checked on its own. Open headers are checked as if they were
   the main file.
 - The index matches declarations by location. A function declared separately

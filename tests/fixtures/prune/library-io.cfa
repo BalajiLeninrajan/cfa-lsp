@@ -1,0 +1,26 @@
+#include <fstream.hfa>
+#include <strstream.hfa>
+#include <collections/string.hfa>
+#include <stdlib.hfa>
+
+struct P { ofstream & os; string name; };
+
+int main() {
+	char buf[10]; char c; string s, t = 5, u = 3.5;
+	sin | wdi( 5, buf ) | quote( c ) | ignore( c ) | excl( "x", s ) | incl( "abc", t ) | getline( s );
+	sin | wdi( 3, s ) | nl;
+	s = 'c';
+	s += 3;
+	sout | s( 1, 2 ) | s + 3 | 3 + s | s * 3 | include( s, "a" ) | exclude( s, "b" ) | nl;
+	sepSet( sout, ", " );
+	sout | sepGet( sout ) | sepTuple | [1, 2] | nonl;
+	sout | sepDisable | 1 | 2 | sepEnable | nl;
+	P p = { sout, "x" };
+	with ( p ) { os | name | nl; }
+	with ( sout ) { sout | nl; }
+	ostrstream os = { buf, 10 };
+	os | 3 | 4;
+	write( os );
+	sout | quote( "x" ) | quote( 'c' ) | wd( 3, s ) | nl;
+	sout | eng( 3.5 ) | unit( 4.0 ) | nobase( hex( 3 ) ) | pad0( wd( 3, 4 ) ) | upcase( hex( 3 ) ) | sign( 3 ) | nl;
+}
