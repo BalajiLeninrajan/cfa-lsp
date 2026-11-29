@@ -1419,29 +1419,52 @@ struct PruneRun {
 	std::vector<std::string> gccMain;					// gcc's messages about lines of the program
 };
 
-// The type variables in the resolver's long messages are numbered across the whole unit (_12_3_T), so pruning makes
-// the numbers smaller. Nothing else in a dump depends on them.
+// Two things in the resolver's long messages change with pruning. The type variables are numbered across the whole
+// unit (_12_3_T), so the numbers get smaller. And the resolver lists alternatives of the same cost in the order of a
+// hash table, which depends on how many declarations it holds. So the detail is compared as a sorted list of lines
+// with the numbers taken out. Nothing else in a dump depends on either.
 void normalizeDetails( json & dump ) {
 	static const std::regex numbered( "_[0-9]+_[0-9]+_" );
 	if ( ! dump.contains( "diagnostics" ) ) return;
 	for ( json & d : dump["diagnostics"] ) {
-		if ( d.contains( "detail" ) ) d["detail"] = std::regex_replace( d["detail"].get<std::string>(), numbered, "_N_N_" );
+		if ( ! d.contains( "detail" ) ) continue;
+		std::stringstream in( std::regex_replace( d["detail"].get<std::string>(), numbered, "_N_N_" ) );
+		std::vector<std::string> lines;
+		for ( std::string l; std::getline( in, l ); ) lines.push_back( l );
+		std::sort( lines.begin(), lines.end() );
+		std::string sorted;
+		for ( const std::string & l : lines ) sorted += l + "\n";
+		d["detail"] = sorted;
 	}
 }
 
-// Translates `path` as the server does by default (library and system bodies skipped, C generated), with or without
-// --lsp-prune-headers, and runs the server's gcc check on the C.
-PruneRun pruneRun( const std::string & path, const fs::path & work, bool prune ) {
+// The server's three ways of running the translator: a check of an open file (library and system bodies skipped, C
+// generated), the same with skipSystemBodies off, and the index (stops after Resolve, every project header a focus
+// file, no C).
+enum class PruneMode { Check, NoSkip, Index };
+
+// Translates `path` as the server does in `how` (Checker::translatorCommand), with or without --lsp-prune-headers,
+// and runs the server's gcc check on the C.
+PruneRun pruneRun( const std::string & path, const std::vector<std::string> & headers, PruneMode how,
+				   const fs::path & work, bool prune ) {
 	const Tools & t = tools();
 	PruneRun out;
 	std::string mode = prune ? "pruned" : "full";
 	fs::path out_json = work / ( mode + ".json" ), c = work / ( mode + ".c" ), err = work / ( mode + ".err" );
 	std::string prefix = fs::path( t.include ).parent_path().string();
-	std::string cmd = quote( t.translator ) + " --prelude-dir=" + quote( t.prelude ) + " --lsp " + quote( out_json.string() )
-		+ " --lsp-focus " + quote( path ) + " --lsp-c-out " + quote( c.string() ) + " -Wall -L --colors=never";
-	for ( const std::string & dir : { t.include, prefix + "/lib", std::string( "/usr" ), std::string( "/lib" ),
-			std::string( "/lib64" ), std::string( "/opt" ) } ) {
-		cmd += " --lsp-skip-bodies " + quote( dir );
+	std::string cmd = quote( t.translator ) + " --lsp " + quote( out_json.string() ) + " --lsp-focus " + quote( path );
+	if ( how == PruneMode::Index ) {
+		cmd += " --lsp-stop-after-resolve";
+		for ( const std::string & h : headers ) cmd += " --lsp-focus " + quote( h );
+	} else {
+		cmd += " --lsp-c-out " + quote( c.string() );
+	}
+	cmd += " -Wall --prelude-dir=" + quote( t.prelude ) + " -L --colors=never";
+	if ( how != PruneMode::NoSkip ) {
+		for ( const std::string & dir : { t.include, prefix + "/lib", std::string( "/usr" ), std::string( "/lib" ),
+				std::string( "/lib64" ), std::string( "/opt" ) } ) {
+			cmd += " --lsp-skip-bodies " + quote( dir );
+		}
 	}
 	if ( prune ) cmd += " --lsp-prune-headers";
 	cmd += " " + quote( ( work / "in.i" ).string() ) + " > " + quote( err.string() ) + " 2>&1";
@@ -1456,7 +1479,7 @@ PruneRun pruneRun( const std::string & path, const fs::path & work, bool prune )
 		return out;
 	}
 	normalizeDetails( out.dump );
-	if ( fs::exists( c ) && fs::file_size( c ) > 0 ) {
+	if ( how != PruneMode::Index && fs::exists( c ) && fs::file_size( c ) > 0 ) {
 		// Checker::backendCommand with the server's default flags.
 		std::string gcc = "gcc -fsyntax-only -fdiagnostics-plain-output -fdiagnostics-column-unit=byte -x cpp-output"
 			" -mcx16 -m64 -fexceptions -fwrapv -Wall -Wextra -Wno-deprecated -Wno-strict-aliasing"
@@ -1502,25 +1525,61 @@ std::string firstDifference( const json & a, const json & b, const std::string &
 
 // --lsp-prune-headers must change nothing the server reads: the whole dump (diagnostics, the declarations of every
 // file in the same order and with the same ids, refs, exprs and scopes) is the same with and without it, and so are
-// gcc's verdict on the generated C and its messages about the program's lines.
+// gcc's verdict on the generated C and its messages about the program's lines. tests/fixtures/prune holds programs
+// that went wrong once.
 TEST_CASE( "translator: --lsp-prune-headers leaves the dump and the C as they were" ) {
 	if ( ! run( "overload.cfa" ) ) return;
 	const Tools & t = tools();
 	std::vector<std::string> files;
-	for ( const char * dir : { "translator", "demo", "project" } ) {
+	for ( const char * dir : { "translator", "demo", "project", "prune" } ) {
 		for ( const auto & e : fs::directory_iterator( fs::path( t.fixtures ) / dir ) ) {
 			if ( e.path().extension() == ".cfa" ) files.push_back( fs::absolute( e.path() ).lexically_normal().string() );
 		}
 	}
 	std::sort( files.begin(), files.end() );
-	fs::path tests = fs::absolute( fs::path( t.fixtures ) / ".." / ".." / "cforall" / "tests" ).lexically_normal();
+	fs::path fixtures = fs::absolute( fs::path( t.fixtures ) ).lexically_normal();
+	fs::path tests = ( fixtures / ".." / ".." / "cforall" / "tests" ).lexically_normal();
 	for ( const char * name : prunePrograms ) files.push_back( ( tests / name ).string() );
+	// Headers checked as the main file: project ones, and a libcfa one, which is a focus file under a skipped
+	// directory.
+	files.push_back( ( fixtures / "project" / "geometry.hfa" ).string() );
+	files.push_back( ( fixtures / "prune" / "user-header.hfa" ).string() );
+	files.push_back( ( fs::path( t.include ) / "cfa" / "fstream.hfa" ).string() );
 
 	struct Job {
-		std::string path, skipped, problem;
+		std::string path;
+		PruneMode how;
+		std::vector<std::string> headers;				// the index's other focus files
+		std::string skipped, problem;
 	};
 	std::vector<Job> jobs;
-	for ( const std::string & f : files ) jobs.push_back( { f, "", "" } );
+	for ( const std::string & f : files ) jobs.push_back( { f, PruneMode::Check, {}, "", "" } );
+	// The index and skipSystemBodies=false on part of the sample. The index makes each header next to a fixture a
+	// focus file, as it does with a project's headers.
+	auto siblings = []( const std::string & f ) {
+		std::vector<std::string> out;
+		for ( const auto & e : fs::directory_iterator( fs::path( f ).parent_path() ) ) {
+			if ( e.path().extension() == ".hfa" ) out.push_back( e.path().string() );
+		}
+		std::sort( out.begin(), out.end() );
+		return out;
+	};
+	for ( const char * f : { "demo/counter.cfa", "project/geometry.cfa", "project/broken.cfa", "prune/user-header.cfa",
+			"prune/any-type-input.cfa", "prune/library-errors.cfa" } ) {
+		std::string path = ( fixtures / f ).string();
+		jobs.push_back( { path, PruneMode::Index, siblings( path ), "", "" } );
+	}
+	for ( const char * name : { "coroutine/prodcons.cfa", "concurrency/monitor.cfa", "exceptions/terminate.cfa",
+			"io/io.cfa", "enum_tests/planet.cfa" } ) {
+		jobs.push_back( { ( tests / name ).string(), PruneMode::Index, {}, "", "" } );
+	}
+	for ( const char * f : { "demo/counter.cfa", "project/geometry.cfa", "prune/user-header.cfa",
+			"prune/library-errors.cfa", "prune/any-type-input.cfa" } ) {
+		jobs.push_back( { ( fixtures / f ).string(), PruneMode::NoSkip, {}, "", "" } );
+	}
+	for ( const char * name : { "coroutine/prodcons.cfa", "exceptions/terminate.cfa" } ) {
+		jobs.push_back( { ( tests / name ).string(), PruneMode::NoSkip, {}, "", "" } );
+	}
 	auto start = std::chrono::steady_clock::now();
 	std::atomic<size_t> next{ 0 };
 	std::vector<std::thread> workers;
@@ -1546,11 +1605,11 @@ TEST_CASE( "translator: --lsp-prune-headers leaves the dump and the C as they we
 				if ( std::system( pre.c_str() ) != 0 ) {
 					job.skipped = "cfa -E failed";
 				} else {
-					PruneRun full = pruneRun( job.path, work, false );
+					PruneRun full = pruneRun( job.path, job.headers, job.how, work, false );
 					if ( ! full.problem.empty() ) {
 						job.skipped = full.problem;
 					} else {
-						PruneRun pruned = pruneRun( job.path, work, true );
+						PruneRun pruned = pruneRun( job.path, job.headers, job.how, work, true );
 						std::string d;
 						if ( ! pruned.problem.empty() ) {
 							job.problem = pruned.problem;
@@ -1577,15 +1636,16 @@ TEST_CASE( "translator: --lsp-prune-headers leaves the dump and the C as they we
 
 	int compared = 0;
 	for ( const Job & job : jobs ) {
+		const char * how = job.how == PruneMode::Index ? " (index)" : job.how == PruneMode::NoSkip ? " (no skip)" : "";
 		if ( ! job.skipped.empty() ) {
-			MESSAGE( "not compared: " << job.path << ": " << job.skipped );
+			MESSAGE( "not compared: " << job.path << how << ": " << job.skipped );
 			continue;
 		}
-		CHECK_MESSAGE( job.problem.empty(), job.path << ": " << job.problem );
+		CHECK_MESSAGE( job.problem.empty(), job.path << how << ": " << job.problem );
 		if ( job.problem.empty() ) compared += 1;
 	}
-	MESSAGE( compared << " of " << jobs.size() << " programs identical with --lsp-prune-headers, on " << threads
+	MESSAGE( compared << " of " << jobs.size() << " runs identical with --lsp-prune-headers, on " << threads
 		<< " threads in " << ms << " ms" );
 	// The sample must not quietly shrink: most of it translates.
-	CHECK( compared >= 60 );
+	CHECK( compared >= 80 );
 }

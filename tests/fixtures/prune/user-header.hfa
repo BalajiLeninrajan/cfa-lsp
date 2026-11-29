@@ -1,0 +1,6 @@
+#pragma once
+#include <fstream.hfa>
+
+struct Box { int w, h; };
+static inline void show( Box b ) { sout | b.w | b.h | nl; }
+int area( Box b );

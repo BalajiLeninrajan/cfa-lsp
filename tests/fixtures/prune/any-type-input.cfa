@@ -1,0 +1,7 @@
+#include <fstream.hfa>
+forall( T ) T make( void );
+int main() {
+	int x;
+	sin | x;
+	sin | make();
+}

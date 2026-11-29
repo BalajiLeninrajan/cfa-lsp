@@ -1,0 +1,33 @@
+#include <fstream.hfa>
+#include <stdlib.hfa>
+#include <thread.hfa>
+#include <monitor.hfa>
+#include <mutex_stmt.hfa>
+#include <locks.hfa>
+#include <time.hfa>
+
+monitor M { condition c; int v; };
+void put( M & mutex m, int x ) { m.v = x; signal( m.c ); }
+int get( M & mutex m ) { if ( m.v == 0 ) wait( m.c, 3 ); return m.v; }
+thread T { M & m; };
+void ?{}( T & t, M & m ) { &t.m = &m; }
+void main( T & t ) { put( t.m, 1 ); sleep( 1`ms ); yield(); }
+
+int main() {
+	M m;
+	{ T t = { m }; sout | get( m ); }
+	try {
+		int i = convert( "x" );
+		sout | i;
+	} catch ( invalid_argument * e ) {
+		sout | "bad";
+	} catch ( out_of_range * e ) {
+		sout | "range";
+	}
+	single_acquisition_lock l;
+	mutex( l ) { sout | "locked"; }
+	lock( l ); unlock( l );
+	Time t = timeHiRes();
+	sout | t | getTime( t ) | nl;
+	sout | front( empty( m.c ) ) | nl;
+}

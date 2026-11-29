@@ -18,7 +18,11 @@
   its type) is not reported either. Completion and hover still list these
   declarations. The long explanations of resolver errors number type
   variables across the whole unit (`_12_3_T`), and those numbers are
-  smaller than without it. Set it to `false` to get the old behaviour back.
+  smaller than without it. Those explanations can also list alternatives
+  of the same cost in another order, which can change the order of the
+  candidates in the message the server shows. It prunes libcfa and system
+  headers only while `skipSystemBodies` is on, and only the prelude when
+  it is off. Set it to `false` to get the old behaviour back.
 - Each file is checked on its own. Open headers are checked as if they were
   the main file.
 - The index matches declarations by location. A function declared separately

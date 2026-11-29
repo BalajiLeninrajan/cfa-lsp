@@ -36,7 +36,7 @@ All optional.
 | `cc` | `gcc` | The C compiler for the backend check. |
 | `stopAfterResolve` | `false` | Stop the translator after `Resolve`. Checks take 40 to 45% less time, but you lose the warnings and errors of the later passes and gcc's warnings (see below). |
 | `skipSystemBodies` | `true` | Give the translator empty bodies for the functions defined in libcfa and system headers before it resolves them (see [limits](limits.md)). |
-| `pruneSystemDecls` | `true` | Have the translator drop the declarations of the prelude, libcfa and system headers that the file can't reach before it resolves the rest (see [limits](limits.md)). Completion and hover still list them. |
+| `pruneSystemDecls` | `true` | Have the translator drop the declarations of the prelude, libcfa and system headers that the file can't reach before it resolves the rest (see [limits](limits.md)). It drops libcfa and system header declarations only while `skipSystemBodies` is on. With it off, only the prelude's go. Completion and hover still list them. |
 | `debounceMs` | `500` | Wait after the last edit before checking. |
 | `index` | `true` | Check every `.cfa` file under the workspace root in the background, for workspace-wide references, rename, symbols and call hierarchy. |
 | `timeoutMs` | `120000` | Limit for each child process. |

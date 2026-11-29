@@ -1,0 +1,19 @@
+#include <fstream.hfa>
+#include <string.hfa>
+#include <stdlib.hfa>
+#include "user-header.hfa"
+
+int area( Box b ) { return b.w * b.h; }
+
+int main() {
+	string s = "hello";
+	Box b = { 1, 2 };
+	sout | s | area( b ) | nl;
+	int * a = alloc( 10 );
+	free( a );
+	sout | min( 3, 4 ) | nl;
+	size_t n = len( s );
+	srand( 4 );
+	show( b );
+	return 0;
+}

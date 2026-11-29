@@ -1,0 +1,12 @@
+#include <fstream.hfa>
+#include <stdlib.hfa>
+forall( T ) T make( void );
+
+int main() {
+	int c = 1;
+	sout | *malloc();
+	sout | ( c, make() );
+	forall( U ) U local( int );
+	sout | local( 3 );
+	sout | prng( 3 ) | nl;
+}

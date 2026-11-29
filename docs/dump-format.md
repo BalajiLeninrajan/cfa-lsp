@@ -60,9 +60,12 @@ cfa-cpp --lsp OUT.json [--lsp-focus PATH]... [--lsp-c-out OUT.c] [--lsp-stop-aft
   unit. `Resolve` and the passes after it then skip them, which takes 18
   to 35% off a check of a small program that includes a few libcfa
   headers. The snapshot still dumps them, in their places, so the dump
-  is the same as without the flag except for the numbers of the type
-  variables in a `detail` (`_12_3_T`), which count every polymorphic
-  declaration `Resolve` sees. The generated C leaves them out. What can be
+  is the same as without the flag except in a `detail`. The numbers of the
+  type variables there (`_12_3_T`) count every polymorphic declaration
+  `Resolve` sees, so they get smaller. And the resolver lists alternatives
+  of the same cost in the order of a hash table whose size depends on how
+  many declarations it holds, so they can come out in another order. The
+  generated C leaves the pruned declarations out. What can be
   reached starts from every other declaration and from the names the
   translator uses without the program spelling them (conditions, the call
   operator, construction and destruction, assertions, enumerations,
@@ -70,8 +73,13 @@ cfa-cpp --lsp OUT.json [--lsp-focus PATH]... [--lsp-c-out OUT.c] [--lsp-stop-aft
   struct or union is reachable when a kept declaration names it. A variable
   is kept when its name is used, an enumeration when one of its enumerators
   is. A function is kept when its name is used as a value, or when it is
-  called and each parameter could get an argument: a parameter whose type
-  is a struct or union (or a reference to one) that isn't reachable can't.
+  called and each parameter could get an argument. A parameter whose type
+  is a struct or union (or a reference to one) that isn't reachable can't,
+  unless the call passes it an argument of any type: a call of a function
+  whose result has a type variable no parameter binds (`forall( T ) T
+  make()`, `malloc`, `prng`), or of one whose result has a bound type
+  variable (`*?`) with such an argument. With skip directories left out,
+  only the prelude is pruned.
   Declarations whose text `Resolve` changes (array dimensions, `typeof`),
   traits and type declarations are always kept.
 
