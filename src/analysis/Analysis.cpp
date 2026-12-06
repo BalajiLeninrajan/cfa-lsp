@@ -2581,9 +2581,15 @@ std::vector<SemanticToken> Analysis::semanticTokens( const std::string & file ) 
 }
 
 std::vector<SemanticToken> Analysis::keywordTokens( std::string_view text ) {
-	// The words cforall/src/Parser/lex.ll always reads as keywords, minus the
-	// basic type names, which tree-sitter's C++ grammar colours well enough.
+	// The words cforall/src/Parser/lex.ll always reads as keywords, the basic type
+	// names included. A C++ tree-sitter grammar colours those too, but not inside
+	// the ERROR nodes CFA syntax produces: `unsigned` in `unsigned int` goes plain.
 	static const std::unordered_set<std::string_view> words = {
+		"void", "char", "short", "int", "long", "float", "double", "signed", "__signed", "__signed__",
+		"unsigned", "_Bool", "_Complex", "__complex", "__complex__", "_Imaginary", "__imag", "__imag__",
+		"int128", "__int128", "__int128_t", "__uint128_t", "float80", "__float80", "float128", "__float128",
+		"_Float16", "_Float32", "_Float32x", "_Float64", "_Float64x", "_Float128", "_Float128x",
+		"_Decimal32", "_Decimal64", "_Decimal128",
 		"alignas", "_Alignas", "alignof", "_Alignof", "__alignof", "__alignof__", "and", "asm", "__asm",
 		"__asm__", "_Atomic", "__attribute", "__attribute__", "auto", "__auto_type", "basetypeof", "break",
 		"case", "catch", "catchResume", "choose", "coerce", "cofor", "const", "__const", "__const__",
