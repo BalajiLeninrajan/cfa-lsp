@@ -212,6 +212,7 @@ class Server {
 	Document * docFor( const json & params );
 	json hover( const json & params );
 	json definition( const json & params );
+	json implementation( const json & params );
 	json references( const json & params );
 	json documentSymbol( const json & params );
 	json completion( const json & params );

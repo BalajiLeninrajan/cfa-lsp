@@ -306,6 +306,7 @@ TEST_CASE( "lifecycle" ) {
 	CHECK( caps["hoverProvider"] == true );
 	CHECK( caps["definitionProvider"] == true );
 	CHECK( caps["declarationProvider"] == true );
+	CHECK( caps["implementationProvider"] == true );
 	CHECK( caps["referencesProvider"] == true );
 	CHECK( caps["documentSymbolProvider"] == true );
 	CHECK( caps["completionProvider"]["triggerCharacters"] == json{ ".", ">" } );

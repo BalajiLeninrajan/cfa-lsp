@@ -235,6 +235,42 @@ TEST_CASE( "definition jumps to the chosen declaration" ) {
 	CHECK( d["range"]["start"] == posOf( p.headerText, "SQ( x )" ) );
 }
 
+TEST_CASE( "implementation lists a function's overloads at their bodies" ) {
+	if ( ! ready() ) return;
+	Project & p = project();
+	auto impl = [&]( const std::string & needle, int offset = 0, int nth = 0 ) {
+		json r = p.client->result( "textDocument/implementation", at( p.uri, p.pos( needle, offset, nth ) ) );
+		REQUIRE( r.is_array() );
+		return r;
+	};
+	auto starts = [&]( const json & r ) {
+		std::set<json> out;
+		for ( const auto & l : r ) {
+			CHECK( l["uri"] == p.uri );
+			out.insert( l["range"]["start"] );
+		}
+		return out;
+	};
+	std::set<json> areas = { p.pos( "area( Rect r ) {" ), p.pos( "area( Circle c ) with" ) };
+	json r = impl( "area( box )" );
+	CHECK( r.size() == 2 );
+	CHECK( starts( r ) == areas );
+	// The trait's area, inside total: the functions, not the assertion.
+	r = impl( "area( shapes[i] )" );
+	CHECK( r.size() == 2 );
+	CHECK( starts( r ) == areas );
+	std::set<json> units = { p.pos( "unit() { return 1;" ), p.pos( "unit() { return 1.0" ) };
+	CHECK( starts( impl( "unit();" ) ) == units );
+
+	// A library operator: its overloads in libcfa.
+	r = impl( "| biggest" );
+	CHECK( r.size() >= 2 );
+	for ( const auto & l : r ) CHECK( l["uri"] != p.uri );
+
+	// Not a function.
+	CHECK( impl( "Rect box" ) == json::array() );
+}
+
 TEST_CASE( "references" ) {
 	if ( ! ready() ) return;
 	Project & p = project();
