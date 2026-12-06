@@ -32,7 +32,8 @@ Features:
 - quick fixes for an undeclared identifier: a visible name a typo away from
   it, and the `#include` of the libcfa header that declares it (also for a
   type such as `string` used without its header, which is a syntax error)
-- formatting of a file or a range, which only changes whitespace
+- formatting of a file or a range, which only changes whitespace, also
+  from the shell with `cfa-lsp format`
 
 It runs on Linux and needs an installed CFA 1.0.0 (`cfa` on `PATH`). The
 translator fork is based on the same version (upstream commit `fade1b55`).
@@ -100,6 +101,22 @@ end, {} )
 
 Any client that can start a stdio server for `.cfa` and `.hfa` files works
 the same way.
+
+## Formatting from the shell
+
+`cfa-lsp format` runs the same formatter without an editor or the
+translator:
+
+```sh
+cfa-lsp format .                # format every .cfa and .hfa file under here
+cfa-lsp format --check src      # list the files that need it; exits 1 if any
+cfa-lsp format --spaces 2 a.cfa # indent with 2 spaces instead of tabs
+cfa-lsp format - < a.cfa        # print a.cfa formatted
+```
+
+It searches directories recursively and skips hidden ones. It changes only
+whitespace and makes each file end in one newline. `cfa-lsp format --help`
+lists the options.
 
 ## Configuration
 
