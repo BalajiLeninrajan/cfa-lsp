@@ -849,7 +849,7 @@ TEST_CASE( "legend" ) {
 TEST_CASE( "keyword tokens come from the text alone" ) {
 	std::string src =
 		"#include <fstream.hfa>\n"						// directives are left to the client
-		"static void f( int x ) {\n"					// basic types too
+		"static void f( unsigned int x ) {\n"			// basic type names count
 		"\tfor () { suspend; }\n"
 		"\ttry { resume( c ); } catch ( E * ) {}\n"	// resume is a function
 		"\tenable_ehm(); // if while\n"				// so is enable_ehm; comments don't count
@@ -863,6 +863,9 @@ TEST_CASE( "keyword tokens come from the text alone" ) {
 	}
 	CHECK( got == std::vector<std::pair<Loc, int>>{
 		{ { 1, 0 }, 6 },		// static
+		{ { 1, 7 }, 4 },		// void
+		{ { 1, 15 }, 8 },		// unsigned
+		{ { 1, 24 }, 3 },		// int
 		{ { 2, 1 }, 3 },		// for
 		{ { 2, 10 }, 7 },		// suspend
 		{ { 3, 1 }, 3 },		// try

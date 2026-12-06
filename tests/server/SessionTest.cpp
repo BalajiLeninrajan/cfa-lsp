@@ -1166,7 +1166,7 @@ TEST_CASE( "keyword tokens before any check, in UTF-16 columns" ) {
 	std::string text = "void f() {\n\t/* \xF0\x9F\x98\x80 */ for () { suspend; }\n}\n";
 	s.notify( "textDocument/didOpen", { { "textDocument", { { "uri", uri }, { "languageId", "cfa" }, { "version", 1 }, { "text", text } } } } );
 	json data = s.request( "textDocument/semanticTokens/full", { { "textDocument", { { "uri", uri } } } } )["result"]["data"];
-	CHECK( data == json::array( { 1, 10, 3, 12, 0, 0, 9, 7, 12, 0 } ) );
+	CHECK( data == json::array( { 0, 0, 4, 12, 0, 1, 10, 3, 12, 0, 0, 9, 7, 12, 0 } ) );
 	CHECK( legend[12] == "keyword" );
 	s.request( "shutdown" );
 	s.notify( "exit", nullptr );
