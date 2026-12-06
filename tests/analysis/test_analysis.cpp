@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <set>
 
 #include "TextScan.hpp"
 #include "fixture.hpp"
@@ -322,6 +323,45 @@ TEST_CASE( "references" ) {
 	CHECK( a->references( "/nowhere.cfa", { 0, 0 }, true ).empty() );
 }
 
+TEST_CASE( "overloads: every function with the name at the cursor" ) {
+	auto a = fixture::load( "shapes" );
+	using Starts = std::set<std::pair<std::string, Loc>>;
+	auto bodies = [&]( const std::string & file, Loc pos ) {
+		Starts out;
+		auto o = a->overloads( file, pos );
+		REQUIRE( o );
+		CHECK( o->name == "area" );
+		CHECK( ! o->library );
+		for ( const auto & e : o->entities ) {
+			REQUIRE( e.definition );
+			out.insert( { e.definition->file, e.definition->range.start } );
+		}
+		return out;
+	};
+	// Both areas at their bodies; the trait's area is not one of them.
+	Starts want = { { cfa, { 3, 4 } }, { cfa, { 8, 7 } } };
+	CHECK( bodies( cfa, { 32, 18 } ) == want );		// a call
+	CHECK( bodies( cfa, { 26, 11 } ) == want );		// a call of the trait's area
+	CHECK( bodies( hfa, { 16, 4 } ) == want );		// a prototype
+	CHECK( bodies( hfa, { 20, 5 } ) == want );		// the trait's area itself
+
+	// Library overloads, when the function at the cursor is one.
+	auto lib = a->overloads( fixture::libcfa, { 9, 11 } );
+	REQUIRE( lib );
+	CHECK( lib->name == "?|?" );
+	CHECK( lib->library );
+	Starts decls;
+	for ( const auto & e : lib->entities ) {
+		CHECK( ! e.definition );
+		for ( const auto & l : e.declarations ) decls.insert( { l.file, l.range.start } );
+	}
+	Starts both = { { fixture::libcfa, { 9, 11 } }, { fixture::libcfa, { 10, 11 } } };
+	CHECK( decls == both );
+
+	CHECK( ! a->overloads( cfa, { 30, 4 } ) );		// Box, a type
+	CHECK( ! a->overloads( "/nowhere.cfa", { 0, 0 } ) );
+}
+
 TEST_CASE( "unit index: entities, uses and symbols for other files" ) {
 	auto a = fixture::load( "shapes" );
 	UnitIndex u = a->unitIndex();
@@ -367,6 +407,8 @@ TEST_CASE( "unit index: entities, uses and symbols for other files" ) {
 	CHECK( call->caller == twice );
 	CHECK( u.entities[call->entity].name == "area" );
 	CHECK( call->entity != box );
+	CHECK( u.entities[call->entity].assertion );
+	CHECK( ! u.entities[box].assertion );
 
 	// sout is used here but declared only in libcfa.
 	const UnitIndex::Ref * sout = refAt( rng( 35, 2, 35, 6 ) );

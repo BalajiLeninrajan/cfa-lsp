@@ -437,6 +437,7 @@ nlohmann::json Server::request( const std::string & method, const json & params 
 	diskCache.clear();
 	if ( method == "textDocument/hover" ) return hover( params );
 	if ( method == "textDocument/definition" || method == "textDocument/declaration" ) return definition( params );
+	if ( method == "textDocument/implementation" ) return implementation( params );
 	if ( method == "textDocument/references" ) return references( params );
 	if ( method == "textDocument/documentSymbol" ) return documentSymbol( params );
 	if ( method == "textDocument/completion" ) return completion( params );
@@ -551,6 +552,7 @@ nlohmann::json Server::initialize( const json & params ) {
 		{ "hoverProvider", true },
 		{ "definitionProvider", true },
 		{ "declarationProvider", true },
+		{ "implementationProvider", true },
 		{ "referencesProvider", true },
 		{ "documentSymbolProvider", true },
 		{ "completionProvider", { { "triggerCharacters", { ".", ">" } }, { "resolveProvider", false } } },
@@ -1004,6 +1006,72 @@ nlohmann::json Server::definition( const json & params ) {
 		out.push_back( json{ { "uri", d->uri }, { "range", lspRange( d->text, *r ) } } );
 	}
 	return out;
+}
+
+// CFA has no virtual functions, so the implementations of a function are its
+// overloads: every function with its name, in this check and in the tables
+// of the other open documents and the index. Each is shown at its body if
+// some check saw one, else at its first declaration.
+nlohmann::json Server::implementation( const json & params ) {
+	Document * d = docFor( params );
+	if ( ! d || ! d->analysis ) return json::array();
+	auto pos = cursorInSnapshot( *d, params );
+	if ( ! pos ) return json::array();
+	auto ov = d->analysis->overloads( d->path, *pos );
+	if ( ! ov ) return json::array();
+
+	// One function can be an entity in several tables (a header prototype in
+	// one, the prototype and the body in another); entities that share a
+	// declaration are one group.
+	struct Group {
+		std::set<Key> keys;
+		std::optional<json> body, first;
+	};
+	std::vector<Group> groups;
+	auto add = [&]( const Source & s, const UnitIndex::Entity & e ) {
+		Group g;
+		for ( const Location & l : e.declarations ) {
+			if ( auto m = toClient( s.snap, l, true ) ) g.keys.insert( { m->loc.file, m->loc.range.start } );
+		}
+		if ( e.definition && ! hidden( s, e.definition->file ) ) g.body = lspLocation( s.snap, *e.definition, true );
+		for ( const Location & l : e.declarations ) {
+			if ( hidden( s, l.file ) ) continue;
+			if ( ( g.first = lspLocation( s.snap, l, true ) ) ) break;
+		}
+		for ( size_t i = 0; i < groups.size(); ) {
+			bool shared = std::any_of( groups[i].keys.begin(), groups[i].keys.end(),
+									   [&]( const Key & k ) { return g.keys.count( k ) > 0; } );
+			if ( ! shared ) {
+				i += 1;
+				continue;
+			}
+			g.keys.insert( groups[i].keys.begin(), groups[i].keys.end() );
+			if ( ! g.body ) g.body = groups[i].body;
+			if ( ! g.first ) g.first = groups[i].first;
+			groups.erase( groups.begin() + i );
+		}
+		groups.push_back( std::move( g ) );
+	};
+	Source own{ d->table, snapOf( *d ), false };
+	for ( const UnitIndex::Entity & e : ov->entities ) add( own, e );
+	for ( const Source & s : sources() ) {
+		for ( const UnitIndex::Entity & e : s.table->entities ) {
+			if ( e.name != ov->name || ! e.function || e.assertion || ( e.library && ! ov->library ) ) continue;
+			add( s, e );
+		}
+	}
+
+	std::vector<json> locs;
+	for ( Group & g : groups ) {
+		if ( auto & l = g.body ? g.body : g.first ) locs.push_back( std::move( *l ) );
+	}
+	auto key = []( const json & l ) {
+		const json & s = l["range"]["start"];
+		return std::make_tuple( l["uri"].get<std::string>(), s["line"].get<int>(), s["character"].get<int>() );
+	};
+	std::sort( locs.begin(), locs.end(), [&]( const json & a, const json & b ) { return key( a ) < key( b ); } );
+	locs.erase( std::unique( locs.begin(), locs.end() ), locs.end() );
+	return json( locs );
 }
 
 nlohmann::json Server::references( const json & params ) {

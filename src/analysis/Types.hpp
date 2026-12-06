@@ -117,6 +117,7 @@ struct UnitIndex {
 		std::optional<Location> definition;	// the declaration with a body
 		Range definitionRange;				// that declaration's whole range
 		bool function = false;
+		bool assertion = false;				// a function declared in a trait
 		bool library = false;				// declared only in libcfa, the prelude or system headers
 	};
 	// A use in a focus file.

@@ -48,6 +48,17 @@ class Analysis {
 	// The declaration with a body of that entity, if this analysis has one.
 	std::optional<Location> definitionOf( const std::vector<Location> & declarations ) const;
 
+	// For textDocument/implementation: the overloads of the function at
+	// `pos`, that one included, as the index has them. Library overloads are
+	// in only if that function is a library one; trait members, locals and
+	// generated functions are left out. nullopt if `pos` is not on a function.
+	struct Overloads {
+		std::string name;
+		bool library = false;				// the function at `pos` is a library one
+		std::vector<UnitIndex::Entity> entities;
+	};
+	std::optional<Overloads> overloads( const std::string & file, Loc pos ) const;
+
 	// For a name the snapshot doesn't have (declared since it was taken, or in code that did not parse): the
 	// declaration that scanning `text`, the current buffer, finds for the name at byte offset `offset`. Only a
 	// declaration whose type is a type this analysis knows counts. Ranges are positions in `text`. The type is

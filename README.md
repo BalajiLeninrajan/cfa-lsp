@@ -16,6 +16,10 @@ Features:
 - go to definition and declaration, including into libcfa and the prelude,
   for macros, and on `#include` lines
 - find references, across the workspace
+- go to implementation, which lists the overloads of a function across the
+  workspace, at their bodies where known (CFA has no virtual functions to
+  override). Overloads from libcfa and the prelude are listed only when the
+  function under the cursor is one of theirs
 - document symbols
 - completion of locals, `with` fields, globals and keywords, and of members
   after `.` and `->`
