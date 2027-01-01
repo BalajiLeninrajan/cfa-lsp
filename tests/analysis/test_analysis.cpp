@@ -604,6 +604,7 @@ TEST_CASE( "identifier completion: locals, globals, keywords" ) {
 	CHECK( kw->sortText == "4forall" );
 	CHECK( kw->kind == 14 );
 	CHECK( findItem( items, "catchResume" ) );
+	CHECK( findItem( items, "elif" ) );
 	CHECK( findItem( items, "while" ) );
 
 	// Sort order: locals < project < libcfa < keywords.
@@ -854,6 +855,7 @@ TEST_CASE( "keyword tokens come from the text alone" ) {
 		"\ttry { resume( c ); } catch ( E * ) {}\n"	// resume is a function
 		"\tenable_ehm(); // if while\n"				// so is enable_ehm; comments don't count
 		"\treturn \"for\" ? x : 0;\n"
+		"\tif ( x ) {} elif ( y ) {}\n"
 		"}\n";
 	std::vector<std::pair<Loc, int>> got;
 	for ( const SemanticToken & t : Analysis::keywordTokens( src ) ) {
@@ -871,6 +873,8 @@ TEST_CASE( "keyword tokens come from the text alone" ) {
 		{ { 3, 1 }, 3 },		// try
 		{ { 3, 22 }, 5 },		// catch
 		{ { 5, 1 }, 6 },		// return
+		{ { 6, 1 }, 2 },		// if
+		{ { 6, 13 }, 4 },		// elif
 	} );
 }
 

@@ -63,7 +63,7 @@ int wantedSpace( const Token & a, const Token & b ) {
 	if ( isPunct( a, "," ) || isPunct( a, ";" ) ) return 1;
 	if ( isPunct( a, "(" ) ) return isPunct( b, ")" ) ? 0 : isPunct( b, "{" ) ? -1 : 1;	// ({ ... }) stays
 	if ( isPunct( b, ")" ) ) return isPunct( a, "}" ) ? -1 : 1;
-	if ( isPunct( b, "(" ) && isKeyword( a, { "if", "for", "while", "switch", "choose" } ) ) return 1;
+	if ( isPunct( b, "(" ) && isKeyword( a, { "if", "elif", "for", "while", "switch", "choose" } ) ) return 1;
 	if ( isPunct( b, "{" ) && ( isPunct( a, ")" ) || a.kind == TokKind::Identifier ) ) return 1;
 	return -1;
 }
@@ -85,8 +85,8 @@ struct Open {
 	char c;							// '{', '(', '[', or 'R' for file scope
 	bool caseBody = false;			// after a case label, statements are one level in
 	std::string bodies;				// bodies without braces pending, innermost last: 'i' for
-									// an if, 'o' for while, for, with, else and do
-	char header = 0;				// the '(' of an if ('i') or a while, for or with ('o') header
+									// an if or elif, 'o' for while, for, with, else and do
+	char header = 0;				// the '(' of an if or elif ('i') or a while, for or with ('o') header
 	char owner = 0;					// a '{' that is a body: the kind of the body
 	bool stmt = false;				// a '{' that starts a statement
 };
@@ -94,7 +94,7 @@ struct Open {
 // What the last token (comments and directives aside) did.
 enum class Prev {
 	Terminator,						// ended a statement or opened or closed a block: ; { } case x:
-	HeaderEnd,						// ended an if/while/for/with header, or was else or do
+	HeaderEnd,						// ended an if/elif/while/for/with header, or was else or do
 	Other,
 };
 
@@ -246,7 +246,7 @@ void Formatter::process( const Token & t ) {
 			stack.resize( j );
 			if ( closed.owner || closed.stmt ) {
 				// The block ends its statement, and so the bodies around it,
-				// unless an else follows.
+				// unless an else or elif follows.
 				Open & up = stack[nearestBrace()];
 				popped = up.bodies;
 				if ( closed.owner ) popped += closed.owner;
@@ -256,8 +256,8 @@ void Formatter::process( const Token & t ) {
 		next = Prev::Terminator;
 	} else if ( punct && ( s == "(" || s == "[" || s == "@[" ) ) {
 		Open o{ s == "(" ? '(' : '[' };
-		if ( s == "(" && braceLike( stack.back() ) && prevTok && isKeyword( *prevTok, { "if", "while", "for", "with" } ) ) {
-			o.header = prevTok->text == "if" ? 'i' : 'o';
+		if ( s == "(" && braceLike( stack.back() ) && prevTok && isKeyword( *prevTok, { "if", "elif", "while", "for", "with" } ) ) {
+			o.header = isKeyword( *prevTok, { "if", "elif" } ) ? 'i' : 'o';
 		}
 		stack.push_back( o );
 	} else if ( punct && ( s == ")" || s == "]" ) ) {
@@ -294,6 +294,11 @@ void Formatter::process( const Token & t ) {
 		stack.back().bodies += 'o';
 		bodyStart = true;
 		next = Prev::HeaderEnd;
+	} else if ( braceLike( stack.back() ) && isKeyword( t, { "elif" } ) ) {
+		// Like an else, but its header then opens an if body, which a later elif
+		// or else belongs to.
+		size_t k = done.rfind( 'i' );
+		if ( k != std::string::npos ) stack.back().bodies = done.substr( 0, k );
 	} else if ( elseBefore && wasBodyStart && isKeyword( t, { "if" } ) && !stack.back().bodies.empty() ) {
 		stack.back().bodies.pop_back();	// else if on one line: the if's body takes the else's place
 	}
@@ -382,7 +387,7 @@ std::string Formatter::run() {
 				lv = level( stack.size() - 1 );
 				if ( top.caseBody && isKeyword( t, { "case", "default" } ) ) lv -= 1;
 				if ( t.kind == TokKind::Punct && t.text == "{" && bodyStart && !top.bodies.empty() ) lv -= 1;
-				if ( isKeyword( t, { "else" } ) ) {		// at its if, inside the bodies still open around it
+				if ( isKeyword( t, { "else", "elif" } ) ) {	// at its if, inside the bodies still open around it
 					size_t k = popped.rfind( 'i' );
 					if ( k != std::string::npos ) lv += int( k );
 				}

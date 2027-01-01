@@ -25,7 +25,7 @@ bool reserved( const std::string & s ) {
 		"true", "false", "typeof", "alignof", "asm", "static_assert",
 		// Cforall
 		"forall", "trait", "with", "coroutine", "monitor", "thread", "generator", "exception", "suspend", "resume",
-		"choose", "fallthrough", "fallthru", "catchResume", "throwResume", "fixup", "waitfor", "waituntil", "when",
+		"elif", "choose", "fallthrough", "fallthru", "catchResume", "throwResume", "fixup", "waitfor", "waituntil", "when",
 		"timeout", "mutex", "nomutex", "disable", "enable", "corun", "cofor", "vtable", "virtual", "otype", "dtype",
 		"ftype", "ttype", "zero_t", "one_t", "basetypeof", "finally", "throw", "try", "catch", "recover",
 	};

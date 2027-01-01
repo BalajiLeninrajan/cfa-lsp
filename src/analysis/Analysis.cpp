@@ -248,7 +248,7 @@ const std::vector<std::string> & keywords() {
 	static const std::vector<std::string> words = {
 		// Cforall
 		"forall", "trait", "with", "coroutine", "monitor", "thread", "generator", "exception", "suspend",
-		"resume", "choose", "fallthrough", "fallthru", "catchResume", "throwResume", "fixup", "waitfor",
+		"resume", "elif", "choose", "fallthrough", "fallthru", "catchResume", "throwResume", "fixup", "waitfor",
 		"waituntil", "when", "timeout", "mutex", "nomutex", "disable", "enable", "corun", "cofor", "vtable",
 		"virtual", "otype", "dtype", "ftype", "ttype", "sized", "zero_t", "one_t", "basetypeof", "finally",
 		"throw", "try", "catch", "recover",
@@ -2630,7 +2630,7 @@ std::vector<SemanticToken> Analysis::keywordTokens( std::string_view text ) {
 		"alignas", "_Alignas", "alignof", "_Alignof", "__alignof", "__alignof__", "and", "asm", "__asm",
 		"__asm__", "_Atomic", "__attribute", "__attribute__", "auto", "__auto_type", "basetypeof", "break",
 		"case", "catch", "catchResume", "choose", "coerce", "cofor", "const", "__const", "__const__",
-		"continue", "coroutine", "corun", "countof", "default", "disable", "do", "dtype", "else", "enable",
+		"continue", "coroutine", "corun", "countof", "default", "disable", "do", "dtype", "elif", "else", "enable",
 		"enum", "exception", "__extension__", "extern", "fallthrough", "finally", "fixup", "for", "forall",
 		"fortran", "ftype", "generator", "_Generic", "goto", "if", "inline", "__inline", "__inline__",
 		"__label__", "monitor", "mutex", "_Noreturn", "or", "otype", "recover", "register", "report",

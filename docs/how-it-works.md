@@ -172,7 +172,7 @@ The formatter only touches whitespace, so it can't mangle `?{}`, `^?{}`,
 `with` clauses or `sout | x` chains the way a C formatter would. It indents
 each line that starts a statement or declaration by its brace depth, with one
 more level for the statements under a `case` label and for the body of an
-`if`, `for`, `while`, `with`, `else` or `do` written without braces. A line
+`if`, `elif`, `for`, `while`, `with`, `else` or `do` written without braces. A line
 that continues a statement (arguments split over lines, a `| x` chain) moves
 by as much as the statement's first line moved, so alignment within the
 statement is kept. It also removes trailing whitespace and applies the
@@ -186,7 +186,7 @@ Spacing within a line follows libcfa's style, so
 - one space inside non-empty parentheses (`f( a, b )`) and none inside empty
   ones (`g()`), except next to the braces of a statement expression `({ })`
 - one space after a comma or semicolon and none before, so `for ( ;; )`
-- one space between `if`, `for`, `while`, `switch` or `choose` and its `(`
+- one space between `if`, `elif`, `for`, `while`, `switch` or `choose` and its `(`
 - one space before a `{` that follows a `)` or a name (`) {`, `else {`)
 - any other run of blanks between two tokens becomes one space, and tokens
   with nothing between them stay together, so `f (x)` becomes `f ( x )`,

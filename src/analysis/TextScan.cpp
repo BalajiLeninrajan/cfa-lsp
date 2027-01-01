@@ -506,8 +506,8 @@ std::vector<TextDeclaration> declarationsIn( const std::vector<Token> & toks, si
 	static const std::set<std::string_view> qualifiers = { "const", "volatile", "restrict", "mutex", "&", "&&" };
 	// Keywords that can't be the last word of a type, so `return x;` and `if ( c ) x = 1;` are not declarations.
 	static const std::set<std::string_view> notTypes = {
-		"return", "else", "goto", "case", "default", "do", "if", "while", "for", "switch", "choose", "with", "when",
-		"waitfor", "waituntil", "sizeof", "typeof", "alignof", "_Alignof", "throw", "throwResume", "resume",
+		"return", "else", "goto", "case", "default", "do", "if", "elif", "while", "for", "switch", "choose", "with",
+		"when", "waitfor", "waituntil", "sizeof", "typeof", "alignof", "_Alignof", "throw", "throwResume", "resume",
 		"suspend", "catch", "catchResume", "fixup", "recover", "finally", "try", "break", "continue",
 		"fallthrough", "fallthru", "struct", "union", "enum", "typedef", "extern", "static", "auto", "register",
 		"inline", "const", "volatile", "restrict", "mutex", "forall", "trait", "coroutine", "monitor", "thread",
